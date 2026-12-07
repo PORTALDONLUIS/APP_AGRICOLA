@@ -1490,7 +1490,7 @@ class _ViewModeButton extends StatelessWidget {
   }
 }
 
-class _RegistrosLiteralTableView extends StatelessWidget {
+class _RegistrosLiteralTableView extends StatefulWidget {
   final String templateKey;
   final List<_RegistroLoteGroup> groups;
   final Map<int, String> loteDescriptions;
@@ -1512,6 +1512,134 @@ class _RegistrosLiteralTableView extends StatelessWidget {
     required this.onOpen,
     required this.onDelete,
   });
+
+  @override
+  State<_RegistrosLiteralTableView> createState() =>
+      _RegistrosLiteralTableViewState();
+}
+
+class _RegistrosLiteralTableViewState
+    extends State<_RegistrosLiteralTableView> {
+  String get templateKey => widget.templateKey;
+  List<_RegistroLoteGroup> get groups => widget.groups;
+  Map<int, String> get loteDescriptions => widget.loteDescriptions;
+  int get pageIndex => widget.pageIndex;
+  int get rowsPerPage => widget.rowsPerPage;
+  ValueChanged<int> get onPageChanged => widget.onPageChanged;
+  ValueChanged<int> get onRowsPerPageChanged => widget.onRowsPerPageChanged;
+  ValueChanged<Registro> get onOpen => widget.onOpen;
+  void Function(Registro registro, int visualRef) get onDelete =>
+      widget.onDelete;
+
+  final ScrollController _fitoHorizontalController = ScrollController();
+  bool _syncingFitoHorizontal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _alignFitoHorizontalPositions();
+    });
+  }
+
+  @override
+  void dispose() {
+    _fitoHorizontalController.dispose();
+    super.dispose();
+  }
+
+  bool _syncFitoHorizontalScroll(ScrollNotification notification) {
+    if (_syncingFitoHorizontal ||
+        _fitoHorizontalController.positions.length < 2) {
+      return false;
+    }
+
+    if (notification.metrics.axis == Axis.vertical) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _alignFitoHorizontalPositions();
+      });
+      return false;
+    }
+    if (notification.metrics.axis != Axis.horizontal) return false;
+
+    _syncingFitoHorizontal = true;
+    for (final position in _fitoHorizontalController.positions.toList()) {
+      final offset = notification.metrics.pixels
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+      if ((position.pixels - offset).abs() >= 0.5) {
+        position.jumpTo(offset);
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncingFitoHorizontal = false;
+    });
+    return false;
+  }
+
+  void _alignFitoHorizontalPositions() {
+    final positions = _fitoHorizontalController.positions.toList();
+    if (positions.length < 2) return;
+
+    final offset = positions.first.pixels;
+    _syncingFitoHorizontal = true;
+    for (final position in positions.skip(1)) {
+      final targetOffset = offset
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+      if ((position.pixels - targetOffset).abs() >= 0.5) {
+        position.jumpTo(targetOffset);
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncingFitoHorizontal = false;
+    });
+  }
+
+  Widget _buildFitoStickyHeader(
+    BuildContext context,
+    List<_RegistroFieldColumn> fieldColumns,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: DonLuisColors.surfaceCard,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildDataTable(
+                context: context,
+                columns: [_metaColumn('Ref.', 128)],
+                rows: const [],
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  key: const PageStorageKey<String>(
+                    'registros-fito-table-horizontal-header',
+                  ),
+                  controller: _fitoHorizontalController,
+                  scrollDirection: Axis.horizontal,
+                  child: _buildDataTable(
+                    context: context,
+                    columns: [
+                      ..._metadataColumns(),
+                      for (final col in fieldColumns) _fieldColumn(col),
+                    ],
+                    rows: const [],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1547,77 +1675,81 @@ class _RegistrosLiteralTableView extends StatelessWidget {
       skip = 0;
     }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('Muestras ${total == 0 ? 0 : start + 1}–$end de $total'),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Por página: '),
-                  DropdownButton<int>(
-                    value: rowsPerPage,
-                    items: const [
-                      DropdownMenuItem(value: 25, child: Text('25')),
-                      DropdownMenuItem(value: 50, child: Text('50')),
-                    ],
-                    onChanged: (size) {
-                      if (size != null) onRowsPerPageChanged(size);
-                    },
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Página anterior',
-                    onPressed: currentPage > 0
-                        ? () => onPageChanged(currentPage - 1)
-                        : null,
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Text(
-                    '${currentPage + 1} / ${pageCount == 0 ? 1 : pageCount}',
-                  ),
-                  IconButton(
-                    tooltip: 'Página siguiente',
-                    onPressed: currentPage + 1 < pageCount
-                        ? () => onPageChanged(currentPage + 1)
-                        : null,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ),
-            ],
+    return NotificationListener<ScrollNotification>(
+      onNotification: fixReferenceColumn ? _syncFitoHorizontalScroll : null,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Muestras ${total == 0 ? 0 : start + 1}–$end de $total'),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Por página: '),
+                    DropdownButton<int>(
+                      value: rowsPerPage,
+                      items: const [
+                        DropdownMenuItem(value: 25, child: Text('25')),
+                        DropdownMenuItem(value: 50, child: Text('50')),
+                      ],
+                      onChanged: (size) {
+                        if (size != null) onRowsPerPageChanged(size);
+                      },
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Página anterior',
+                      onPressed: currentPage > 0
+                          ? () => onPageChanged(currentPage - 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text(
+                      '${currentPage + 1} / ${pageCount == 0 ? 1 : pageCount}',
+                    ),
+                    IconButton(
+                      tooltip: 'Página siguiente',
+                      onPressed: currentPage + 1 < pageCount
+                          ? () => onPageChanged(currentPage + 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            key: PageStorageKey('registros-table-$currentPage-$rowsPerPage'),
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 80),
-            itemCount: pageGroups.length,
-            itemBuilder: (context, groupIndex) {
-              final pageGroup = pageGroups[groupIndex];
-              return _buildGroupTable(
-                context: context,
-                group: pageGroup.group,
-                registros: pageGroup.registros,
-                fieldColumns: fieldColumns,
-                fixReferenceColumn: fixReferenceColumn,
-                groupIndex: groupIndex,
-                groupCount: pageGroups.length,
-              );
-            },
+          if (fixReferenceColumn) _buildFitoStickyHeader(context, fieldColumns),
+          Expanded(
+            child: ListView.builder(
+              key: PageStorageKey('registros-table-$currentPage-$rowsPerPage'),
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 80),
+              itemCount: pageGroups.length,
+              itemBuilder: (context, groupIndex) {
+                final pageGroup = pageGroups[groupIndex];
+                return _buildGroupTable(
+                  context: context,
+                  group: pageGroup.group,
+                  registros: pageGroup.registros,
+                  fieldColumns: fieldColumns,
+                  fixReferenceColumn: fixReferenceColumn,
+                  groupIndex: groupIndex,
+                  groupCount: pageGroups.length,
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1715,50 +1847,58 @@ class _RegistrosLiteralTableView extends StatelessWidget {
     required List<Registro> registros,
     required List<_RegistroFieldColumn> fieldColumns,
   }) {
+    final dataColumns = [
+      ..._metadataColumns(),
+      for (final col in fieldColumns) _fieldColumn(col),
+    ];
+    final referenceRows = [
+      for (var i = 0; i < registros.length; i++)
+        _buildRow(
+          context,
+          registros[i],
+          const [],
+          i,
+          group.visualRefFor(registros[i]),
+          referenceOnly: true,
+        ),
+    ];
+    final dataRows = [
+      for (var i = 0; i < registros.length; i++)
+        _buildRow(
+          context,
+          registros[i],
+          fieldColumns,
+          i,
+          group.visualRefFor(registros[i]),
+          omitReference: true,
+        ),
+    ];
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildDataTable(
           context: context,
           columns: [_metaColumn('Ref.', 128)],
+          rows: referenceRows,
           fixedDataRowHeight: true,
-          rows: [
-            for (var i = 0; i < registros.length; i++)
-              _buildRow(
-                context,
-                registros[i],
-                const [],
-                i,
-                group.visualRefFor(registros[i]),
-                referenceOnly: true,
-              ),
-          ],
+          hideHeading: true,
         ),
         Expanded(
           child: Scrollbar(
+            interactive: false,
             child: SingleChildScrollView(
               key: PageStorageKey<String>(
                 'registros-fito-table-horizontal-${group.loteId ?? 'sin-lote'}',
               ),
+              controller: _fitoHorizontalController,
               scrollDirection: Axis.horizontal,
               child: _buildDataTable(
                 context: context,
+                columns: dataColumns,
+                rows: dataRows,
                 fixedDataRowHeight: true,
-                columns: [
-                  ..._metadataColumns(),
-                  for (final col in fieldColumns) _fieldColumn(col),
-                ],
-                rows: [
-                  for (var i = 0; i < registros.length; i++)
-                    _buildRow(
-                      context,
-                      registros[i],
-                      fieldColumns,
-                      i,
-                      group.visualRefFor(registros[i]),
-                      omitReference: true,
-                    ),
-                ],
+                hideHeading: true,
               ),
             ),
           ),
@@ -1772,6 +1912,7 @@ class _RegistrosLiteralTableView extends StatelessWidget {
     required List<DataColumn> columns,
     required List<DataRow> rows,
     bool fixedDataRowHeight = false,
+    bool hideHeading = false,
   }) {
     return Theme(
       data: Theme.of(context).copyWith(
@@ -1795,7 +1936,7 @@ class _RegistrosLiteralTableView extends StatelessWidget {
       ),
       child: DataTable(
         showCheckboxColumn: false,
-        headingRowHeight: 68,
+        headingRowHeight: hideHeading ? 0 : 68,
         dataRowMinHeight: fixedDataRowHeight ? 64 : 50,
         dataRowMaxHeight: 64,
         columns: columns,
@@ -1864,41 +2005,41 @@ class _RegistrosLiteralTableView extends StatelessWidget {
         if (!omitReference && !referenceOnly) _textCell(ids, 128, registro),
         if (referenceOnly) _textCell(ids, 128, registro),
         if (!referenceOnly) ...[
-        _textCell(_formatRegistroCreatedTime(registro), 76, registro),
-        _textCell(_formatRegistroUpdatedTime(registro), 96, registro),
-        _textCell(_formatSyncLabel(registro), 112, registro),
-        _textCell(registro.shortClientCode, 130, registro, monospace: true),
-        _textCell(loteLine, 180, registro),
-        for (final col in fieldColumns)
-          _textCell(
-            _formatTableValue(_payloadValueForColumn(payload, col)),
-            150,
-            registro,
-          ),
-        DataCell(
-          SizedBox(
-            width: 104,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Editar',
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                  color: DonLuisColors.primary.withValues(alpha: 0.78),
-                  onPressed: () => onOpen(registro),
-                ),
-                IconButton(
-                  tooltip: _isRegistroSynced(registro)
-                      ? 'Eliminar en app y backend'
-                      : 'Eliminar registro local',
-                  icon: const Icon(Icons.delete_outline, size: 20),
-                  color: DonLuisColors.primary.withValues(alpha: 0.68),
-                  onPressed: () => onDelete(registro, visualRef),
-                ),
-              ],
+          _textCell(_formatRegistroCreatedTime(registro), 76, registro),
+          _textCell(_formatRegistroUpdatedTime(registro), 96, registro),
+          _textCell(_formatSyncLabel(registro), 112, registro),
+          _textCell(registro.shortClientCode, 130, registro, monospace: true),
+          _textCell(loteLine, 180, registro),
+          for (final col in fieldColumns)
+            _textCell(
+              _formatTableValue(_payloadValueForColumn(payload, col)),
+              150,
+              registro,
+            ),
+          DataCell(
+            SizedBox(
+              width: 104,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Editar',
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    color: DonLuisColors.primary.withValues(alpha: 0.78),
+                    onPressed: () => onOpen(registro),
+                  ),
+                  IconButton(
+                    tooltip: _isRegistroSynced(registro)
+                        ? 'Eliminar en app y backend'
+                        : 'Eliminar registro local',
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                    color: DonLuisColors.primary.withValues(alpha: 0.68),
+                    onPressed: () => onDelete(registro, visualRef),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
         ],
       ],
     );
