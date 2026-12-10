@@ -1627,8 +1627,9 @@ class _RegistrosLiteralTableViewState
                   child: _buildDataTable(
                     context: context,
                     columns: [
-                      ..._metadataColumns(),
+                      ..._metadataColumns(includeActions: false),
                       for (final col in fieldColumns) _fieldColumn(col),
+                      _metaColumn('Acciones', 104),
                     ],
                     rows: const [],
                   ),
@@ -1832,13 +1833,13 @@ class _RegistrosLiteralTableViewState
     );
   }
 
-  List<DataColumn> _metadataColumns() => [
+  List<DataColumn> _metadataColumns({bool includeActions = true}) => [
     _metaColumn('Creado', 76),
     _metaColumn('Ult. guardado', 96),
     _metaColumn('Estado', 112),
     _metaColumn('Codigo', 130),
     _metaColumn('Lote', 180),
-    _metaColumn('Acciones', 104),
+    if (includeActions) _metaColumn('Acciones', 104),
   ];
 
   Widget _buildFitoPinnedReferenceTable({
@@ -1848,8 +1849,9 @@ class _RegistrosLiteralTableViewState
     required List<_RegistroFieldColumn> fieldColumns,
   }) {
     final dataColumns = [
-      ..._metadataColumns(),
+      ..._metadataColumns(includeActions: false),
       for (final col in fieldColumns) _fieldColumn(col),
+      _metaColumn('Acciones', 104),
     ];
     final referenceRows = [
       for (var i = 0; i < registros.length; i++)
