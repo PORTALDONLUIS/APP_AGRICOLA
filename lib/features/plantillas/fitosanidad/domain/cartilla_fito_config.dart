@@ -761,7 +761,7 @@ class CartillaFitoConfig implements CartillaFormConfig {
     CartillaSectionConfig(
       initiallyExpanded: false,
       key: 'caracha_frutos',
-      title: 'CARACHA-RACIMOS',
+      title: 'CARACHA POR CALIPTRA-RACIMOS',
       fields: [
         CartillaFieldConfig(
           key: kCarachaFrutosNroRacimos,
