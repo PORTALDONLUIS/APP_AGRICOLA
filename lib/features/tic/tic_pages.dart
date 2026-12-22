@@ -541,7 +541,10 @@ class _TicListPageState extends ConsumerState<TicListPage> {
                         ? const [
                             ('', 'Todos'),
                             ('consumible', 'Repuestos e insumos'),
-                            ('baterias', 'Baterías de radio'),
+                            ('baterias', 'Baterías'),
+                            ('cargadores', 'Cargadores'),
+                            ('accesorios', 'Accesorios'),
+                            ('toners', 'Tóners y tintas'),
                             ('linea', 'Líneas'),
                             ('correo', 'Correos'),
                           ]
@@ -1046,15 +1049,12 @@ class _TicReportsPageState extends ConsumerState<TicReportsPage> {
     {'value': 'pda', 'label': 'PDA'},
     {'value': 'laptop', 'label': 'Laptops'},
     {'value': 'pc', 'label': 'PC'},
+    {'value': 'monitor', 'label': 'Monitores'},
     {'value': 'impresora', 'label': 'Impresoras'},
     {'value': 'radio', 'label': 'Radios'},
-    {'value': 'cargador', 'label': 'Cargadores'},
     {'value': 'periferico', 'label': 'Periféricos'},
-    {'value': 'red', 'label': 'Redes y cámaras'},
     {'value': 'servidor', 'label': 'Servidores'},
     {'value': 'ups', 'label': 'UPS'},
-    {'value': 'gabinete', 'label': 'Gabinetes'},
-    {'value': 'otro', 'label': 'Otros'},
   ];
   final search = TextEditingController();
   @override

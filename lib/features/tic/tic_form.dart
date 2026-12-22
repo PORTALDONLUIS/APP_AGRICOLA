@@ -563,6 +563,12 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
       ].contains(name)) {
         return mobile;
       }
+      if (name == 'equipo_padre') {
+        return ['monitor', 'periferico'].contains(tipo);
+      }
+      if (name == 'areas_usuarias') {
+        return tipo == 'impresora';
+      }
       if (name == 'kit_incluir_cargador' || name == 'kit_incluir_bateria') {
         return widget.operation == 'equipo_nuevo' && tipo == 'radio';
       }
@@ -1056,6 +1062,55 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
             ),
         ],
       );
+    } else if (type == 'lista' && f['multiple'] == true) {
+      final options = (f['choices'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      final rawVal = values[name];
+      final selected = (rawVal is List)
+          ? rawVal.map((e) => '$e').where((e) => e.isNotEmpty).toSet()
+          : (str(name).isNotEmpty
+                ? str(name).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toSet()
+                : <String>{});
+      field = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: options.map((opt) {
+              final optVal = '${opt['value'] ?? ''}';
+              final optLbl = '${opt['label'] ?? optVal}';
+              final isSel = selected.contains(optVal);
+              return FilterChip(
+                label: Text(optLbl),
+                selected: isSel,
+                onSelected: busy
+                    ? null
+                    : (checked) {
+                        setState(() {
+                          final next = Set<String>.from(selected);
+                          if (checked) {
+                            next.add(optVal);
+                          } else {
+                            next.remove(optVal);
+                          }
+                          values[name] = next.toList();
+                        });
+                        changed();
+                      },
+              );
+            }).toList(),
+          ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(error, style: const TextStyle(color: Colors.red)),
+            ),
+        ],
+      );
     } else if (type == 'lista' || type == 'catalogo') {
       final editable = type == 'catalogo';
       var options = (f[editable ? 'choicesCatalogo' : 'choices'] as List? ?? [])
@@ -1266,6 +1321,71 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
           }
         },
       );
+      final quickChips = <String>[];
+      var chipSep = ', ';
+      if (name == 'accesorios' && widget.operation == 'entrega') {
+        quickChips.addAll(
+          (schema?['accessoryChips'] as List? ?? []).map((e) => '$e'),
+        );
+      } else if (name == 'accesorios_incluidos' &&
+          (widget.operation == 'equipo_nuevo' ||
+              widget.operation == 'equipo_editar')) {
+        final byType = schema?['accessoriesByType'];
+        if (byType is Map) {
+          quickChips.addAll(
+            (byType[str('tipo')] as List? ?? []).map((e) => '$e'),
+          );
+        }
+      } else if (name == 'motivo' && widget.operation == 'devolucion') {
+        chipSep = ' · ';
+        quickChips.addAll(
+          (schema?['returnChecks'] as List? ?? []).map((e) => '$e'),
+        );
+      }
+      if (quickChips.isNotEmpty) {
+        final currentParts = str(name)
+            .split(chipSep.trim())
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        field = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            field,
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: quickChips.map((chip) {
+                final idx = currentParts.indexWhere(
+                  (p) => p.toLowerCase() == chip.toLowerCase(),
+                );
+                final isSelected = idx >= 0;
+                return FilterChip(
+                  label: Text(chip),
+                  selected: isSelected,
+                  onSelected: busy
+                      ? null
+                      : (_) {
+                          final next = List<String>.from(currentParts);
+                          if (isSelected) {
+                            next.removeAt(idx);
+                          } else {
+                            next.add(chip);
+                          }
+                          final joined = next.join(chipSep);
+                          setState(() {
+                            values[name] = joined;
+                            control(name).text = joined;
+                          });
+                          changed();
+                        },
+                );
+              }).toList(),
+            ),
+          ],
+        );
+      }
       if (options.isNotEmpty) {
         field = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
