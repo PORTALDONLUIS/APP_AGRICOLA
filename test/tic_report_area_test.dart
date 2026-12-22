@@ -10,14 +10,14 @@ void main() {
       ticCatalogProvider.overrideWith((ref) async => {'areas': ['TIC', 'LEGAL']}),
     ], child: const MaterialApp(home: TicReportsPage())));
     await t.pumpAndSettle();
-    expect(find.text('Área del responsable actual'), findsOneWidget);
-    await t.tap(find.text('Todas las áreas'));
-    await t.pumpAndSettle();
+    expect(find.text('Área del responsable: Todas'), findsOneWidget);
     expect(find.text('LEGAL').hitTestable(), findsOneWidget);
-    await t.tap(find.text('LEGAL').last);
+    await t.tap(find.text('LEGAL'));
     await t.pumpAndSettle();
-    expect(find.text('LEGAL'), findsOneWidget);
+    expect(find.text('Área del responsable (1 seleccionadas)'), findsOneWidget);
     expect(find.text('Tipo de equipo: Todos'), findsOneWidget);
+    expect(find.text('Monitores'), findsOneWidget);
+    expect(find.text('Cargadores'), findsNothing);
     await t.tap(find.text('Laptops'));
     await t.pumpAndSettle();
     await t.tap(find.text('PC'));
