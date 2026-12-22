@@ -277,7 +277,7 @@ void main() {
       expect(find.text('Ampliación'), findsOneWidget);
       expect(find.text('Equipos'), findsOneWidget);
       expect(find.text('Trabajadores'), findsOneWidget);
-      expect(find.text('Consumibles y servicios'), findsOneWidget);
+      expect(find.text('Repuestos, insumos y servicios'), findsOneWidget);
       expect(find.text('Reportes corporativos'), findsOneWidget);
       expect(find.text('Resumen y documentos PDF'), findsOneWidget);
       await tester.scrollUntilVisible(

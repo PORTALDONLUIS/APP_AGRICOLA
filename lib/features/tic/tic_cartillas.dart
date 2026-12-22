@@ -26,7 +26,7 @@ const ticCartillasLegacy = <String, String>{
   'cartilla_tic_informes_tecnicos': 'Informes TIC',
   'cartilla_tic_ampliaciones': 'Ampliaciones TIC',
   'cartilla_tic_trabajadores': 'Trabajadores TIC',
-  'cartilla_tic_recursos': 'Consumibles y servicios TIC',
+  'cartilla_tic_recursos': 'Repuestos, insumos y servicios TIC',
   'cartilla_tic_reportes': 'Reportes TIC',
 };
 
@@ -350,16 +350,16 @@ class TicCartillaPage extends ConsumerWidget {
                   const Color(0xff7e22ce),
                 ),
                 title: const Text(
-                  'Consumibles y servicios',
+                  'Repuestos, insumos y servicios',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: const Text(
-                  'Stock, líneas, licencias, entregas y devoluciones',
+                  'Baterías de radio, tóners, tintas, líneas y correos',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => openResourceList(
                   resource: 'recursos',
-                  listTitle: 'Consumibles y servicios TIC',
+                  listTitle: 'Repuestos, insumos y servicios',
                 ),
               ),
               ListTile(

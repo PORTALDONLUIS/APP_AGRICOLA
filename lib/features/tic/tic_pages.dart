@@ -82,6 +82,10 @@ class _TicListPageState extends ConsumerState<TicListPage> {
                 !widget.pick &&
                 statusFilter.isNotEmpty)
               'estado': statusFilter,
+            if (widget.resource == 'recursos' &&
+                !widget.pick &&
+                statusFilter.isNotEmpty)
+              'tipo': statusFilter,
           });
       if (!mounted || seq != generation) return;
       setState(() {
@@ -457,7 +461,7 @@ class _TicListPageState extends ConsumerState<TicListPage> {
             widget.resource == 'recursos' &&
             widget.operations.any((op) => op['id'] == 'recurso_nuevo'))
           IconButton(
-            tooltip: 'Registrar consumible o servicio',
+            tooltip: 'Registrar repuesto, insumo o servicio',
             icon: const Icon(Icons.add_circle_outline),
             onPressed: () => Navigator.push(
               context,
@@ -517,7 +521,9 @@ class _TicListPageState extends ConsumerState<TicListPage> {
         if (!widget.pick &&
             widget.worker.isEmpty &&
             widget.operation != 'informe_cerrar' &&
-            (widget.resource == 'equipos' || widget.resource == 'trabajadores'))
+            (widget.resource == 'equipos' ||
+                widget.resource == 'trabajadores' ||
+                widget.resource == 'recursos'))
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -530,6 +536,14 @@ class _TicListPageState extends ConsumerState<TicListPage> {
                             ('disponibles', 'Disponibles'),
                             ('asignados', 'Asignados'),
                             ('informe_abierto', 'Informe abierto'),
+                          ]
+                        : widget.resource == 'recursos'
+                        ? const [
+                            ('', 'Todos'),
+                            ('consumible', 'Repuestos e insumos'),
+                            ('baterias', 'Baterías de radio'),
+                            ('linea', 'Líneas'),
+                            ('correo', 'Correos'),
                           ]
                         : const [
                             ('', 'Todos'),
@@ -1028,11 +1042,12 @@ class _TicReportsPageState extends ConsumerState<TicReportsPage> {
   final selectedAreas = <String>{};
   static const defaultEquipmentTypes = <Map<String, String>>[
     {'value': 'celular', 'label': 'Celulares'},
+    {'value': 'tablet', 'label': 'Tablets'},
+    {'value': 'pda', 'label': 'PDA'},
     {'value': 'laptop', 'label': 'Laptops'},
     {'value': 'pc', 'label': 'PC'},
     {'value': 'impresora', 'label': 'Impresoras'},
     {'value': 'radio', 'label': 'Radios'},
-    {'value': 'bateria', 'label': 'Baterías'},
     {'value': 'cargador', 'label': 'Cargadores'},
     {'value': 'periferico', 'label': 'Periféricos'},
     {'value': 'red', 'label': 'Redes y cámaras'},
