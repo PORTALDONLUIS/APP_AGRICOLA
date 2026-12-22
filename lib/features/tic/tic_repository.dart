@@ -309,22 +309,28 @@ class TicRepository {
       if (entry.key == 'documento_denuncia' && !allowsDenuncia) {
         continue;
       }
-      final file = File('${entry.value}');
-      if (!await file.exists()) {
-        throw FormatException(
-          entry.key == 'documento_denuncia'
-              ? 'Falta el documento PDF del borrador. Vuelve a seleccionarlo antes de confirmar.'
-              : 'Falta una foto del borrador. Vuelve a seleccionarla antes de confirmar.',
+      final rawVal = entry.value;
+      final paths = rawVal is List
+          ? rawVal.map((e) => '$e').where((s) => s.isNotEmpty).toList()
+          : (rawVal != null && '$rawVal'.isNotEmpty ? ['$rawVal'] : <String>[]);
+      for (final filePath in paths) {
+        final file = File(filePath);
+        if (!await file.exists()) {
+          throw FormatException(
+            entry.key == 'documento_denuncia'
+                ? 'Falta el documento PDF del borrador. Vuelve a seleccionarlo antes de confirmar.'
+                : 'Falta una foto del borrador. Vuelve a seleccionarla antes de confirmar.',
+          );
+        }
+        final segments = file.uri.pathSegments.where((s) => s.isNotEmpty);
+        final uploadName = segments.isNotEmpty ? segments.last : null;
+        data.files.add(
+          MapEntry(
+            entry.key,
+            await MultipartFile.fromFile(file.path, filename: uploadName),
+          ),
         );
       }
-      final segments = file.uri.pathSegments.where((s) => s.isNotEmpty);
-      final uploadName = segments.isNotEmpty ? segments.last : null;
-      data.files.add(
-        MapEntry(
-          entry.key,
-          await MultipartFile.fromFile(file.path, filename: uploadName),
-        ),
-      );
     }
     try {
       checkSession();

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import '../cartillas/application/photo_service.dart';
 import 'tic_repository.dart';
 import 'tic_pages.dart';
@@ -545,13 +546,14 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
         widget.operation == 'equipo_editar') {
       final tipo = str('tipo');
       final computer = ['pc', 'laptop', 'servidor'].contains(tipo);
+      final mobile = ['celular', 'tablet', 'pda'].contains(tipo);
       if (['ram_cantidad', 'disco_cantidad'].contains(name)) {
         return widget.operation == 'equipo_nuevo' && computer;
       }
       if (name == 'procesador') {
         return widget.operation == 'equipo_editar'
-            ? tipo == 'celular'
-            : (computer || tipo == 'celular');
+            ? mobile
+            : (computer || mobile);
       }
       if ([
         'imei',
@@ -559,18 +561,29 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
         'ram_gb',
         'disco_capacidad_gb',
       ].contains(name)) {
-        return tipo == 'celular';
+        return mobile;
+      }
+      if (name == 'kit_incluir_cargador' || name == 'kit_incluir_bateria') {
+        return widget.operation == 'equipo_nuevo' && tipo == 'radio';
+      }
+      if (name == 'kit_cargador_modelo' || name == 'kit_cargador_serie') {
+        return widget.operation == 'equipo_nuevo' &&
+            tipo == 'radio' &&
+            (values['kit_incluir_cargador'] == true ||
+                values['kit_incluir_cargador'] == 'on');
       }
     }
     if (widget.operation == 'recurso_movimiento') {
       final accion = str('accion');
       if (name == 'cantidad') {
-        return ['conteo', 'ingreso', 'consumo', 'devolucion_util'].contains(
-          accion,
-        );
+        return ['conteo', 'ingreso', 'consumo', 'recambio', 'devolucion_util']
+            .contains(accion);
       }
       if (name == 'persona_id') {
-        return ['asignar', 'consumo'].contains(accion);
+        return ['asignar', 'consumo', 'recambio'].contains(accion);
+      }
+      if (name == 'equipo_ref') {
+        return ['consumo', 'recambio'].contains(accion);
       }
     }
     return true;
@@ -618,8 +631,27 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
     }
   }
 
-  Future<void> photo(String name) async {
-    final source = await showModalBottomSheet<ImageSource>(
+  List<String> photoList(String name) {
+    final raw = photos[name];
+    if (raw is List) {
+      return raw.map((e) => '$e').where((s) => s.isNotEmpty).toList();
+    }
+    if (raw is String && raw.isNotEmpty) return [raw];
+    return <String>[];
+  }
+
+  Future<void> photo(String name, {bool multiple = false}) async {
+    const maxFotos = 12;
+    final current = photoList(name);
+    if (multiple && current.length >= maxFotos) {
+      if (mounted) {
+        setState(
+          () => message = 'Máximo $maxFotos fotos permitidas en esta etapa.',
+        );
+      }
+      return;
+    }
+    final source = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => TicSafeArea(
         child: Column(
@@ -627,13 +659,17 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
           children: [
             ListTile(
               leading: const Icon(Icons.camera_alt),
-              title: const Text('Tomar foto'),
-              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              title: const Text('Tomar foto con cámara'),
+              onTap: () => Navigator.pop(ctx, 'camera'),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library),
-              title: const Text('Seleccionar imagen'),
-              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              title: Text(
+                multiple
+                    ? 'Elegir una o varias de galería'
+                    : 'Seleccionar imagen',
+              ),
+              onTap: () => Navigator.pop(ctx, multiple ? 'multi_gallery' : 'gallery'),
             ),
           ],
         ),
@@ -641,24 +677,68 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
     );
     if (source == null) return;
     try {
-      final slot = name.endsWith('_2') ? 2 : 1;
+      if (source == 'multi_gallery') {
+        final picked = await ImagePicker().pickMultiImage(
+          imageQuality: 85,
+          maxWidth: 1600,
+          maxHeight: 1600,
+        );
+        if (picked.isEmpty) return;
+        final dir = await getApplicationDocumentsDirectory();
+        final safeUser = repo.userId < 0 ? 0 : repo.userId;
+        final folder = Directory(
+          '${dir.path}/cartillas/user_$safeUser/tic_$operationId',
+        );
+        await folder.create(recursive: true);
+        final next = List<String>.from(current);
+        final remaining = maxFotos - next.length;
+        var idx = next.length + 1;
+        for (final xf in picked.take(remaining)) {
+          final ts = DateTime.now().microsecondsSinceEpoch;
+          final targetPath = '${folder.path}/m_${name}_${idx}_$ts.jpg';
+          await File(xf.path).copy(targetPath);
+          next.add(targetPath);
+          idx++;
+        }
+        if (mounted) {
+          setState(() {
+            photos[name] = next;
+            if (picked.length > remaining) {
+              message = 'Se agregaron hasta el máximo de $maxFotos fotos.';
+            }
+          });
+        }
+        changed();
+        return;
+      }
+      final slot = multiple
+          ? (current.length + 1)
+          : (name.endsWith('_2') ? 2 : 1);
       final pic = await PhotoService().captureToSlot(
         localId: 0,
         slot: slot,
         userId: repo.userId,
         storageScope: operationId,
-        source: source,
+        source: source == 'camera' ? ImageSource.camera : ImageSource.gallery,
         maxImageDimension: 1600,
       );
       if (pic == null) return;
       final path = pic.localPath;
-      if (mounted) setState(() => photos[name] = path);
+      if (mounted) {
+        setState(() {
+          if (multiple) {
+            photos[name] = [...current, path];
+          } else {
+            photos[name] = path;
+          }
+        });
+      }
       changed();
     } catch (_) {
       if (mounted) {
         setState(
           () => message =
-              'No se pudo capturar la imagen. Revisa el permiso de cámara.',
+              'No se pudo capturar la imagen. Revisa el permiso de cámara o galería.',
         );
       }
     }
@@ -774,31 +854,117 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
         ],
       );
     } else if (type == 'foto') {
+      final isMulti = f['multiple'] == true || name.startsWith('fotos_');
+      final list = photoList(name);
       field = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label),
-          if (photos[name] != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.file(
-                File('${photos[name]}'),
-                height: 130,
-                fit: BoxFit.contain,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
+              if (list.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xffe8f3ef),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${list.length} ${list.length == 1 ? 'foto' : 'fotos'}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xff168375),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (list.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < list.length; i++)
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(
+                          File(list[i]),
+                          width: isMulti ? 104 : 180,
+                          height: isMulti ? 104 : 130,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: InkWell(
+                          onTap: busy
+                              ? null
+                              : () {
+                                  setState(() {
+                                    if (isMulti) {
+                                      final next = List<String>.from(list)
+                                        ..removeAt(i);
+                                      if (next.isEmpty) {
+                                        photos.remove(name);
+                                      } else {
+                                        photos[name] = next;
+                                      }
+                                    } else {
+                                      photos.remove(name);
+                                    }
+                                  });
+                                  changed();
+                                },
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            decoration: const BoxDecoration(
+                              color: Colors.black87,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
+          ],
+          const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             children: [
               OutlinedButton.icon(
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('Agregar foto'),
-                onPressed: busy ? null : () => photo(name),
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: Text(
+                  list.isEmpty
+                      ? 'Agregar foto'
+                      : (isMulti ? 'Agregar otra foto' : 'Cambiar foto'),
+                ),
+                onPressed: busy ? null : () => photo(name, multiple: isMulti),
               ),
-              if (photos[name] != null)
+              if (list.length > 1)
                 TextButton.icon(
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text('Quitar'),
+                  label: const Text('Quitar todas'),
                   onPressed: busy
                       ? null
                       : () {

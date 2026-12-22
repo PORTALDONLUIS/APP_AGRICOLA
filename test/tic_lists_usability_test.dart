@@ -240,7 +240,7 @@ void main() {
       expect(text.text.style?.color, Colors.black);
       if (cartilla.key == ticCartillaUnificada) {
         expect(find.text('Trabajadores'), findsOneWidget);
-        expect(find.text('Consumibles y servicios'), findsOneWidget);
+        expect(find.text('Repuestos, insumos y servicios'), findsOneWidget);
         expect(find.text('Reportes corporativos'), findsOneWidget);
         expect(find.text('Resumen y documentos PDF'), findsOneWidget);
       }
