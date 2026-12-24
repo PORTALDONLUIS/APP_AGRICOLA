@@ -541,6 +541,8 @@ class _TicListPageState extends ConsumerState<TicListPage> {
                         ? const [
                             ('', 'Todos'),
                             ('consumible', 'Repuestos e insumos'),
+                            ('componentes', 'RAM y Discos'),
+                            ('pantallas', 'Pantallas'),
                             ('baterias', 'Baterías'),
                             ('cargadores', 'Cargadores'),
                             ('accesorios', 'Accesorios'),
@@ -910,6 +912,20 @@ class _TicEquipmentPageState extends ConsumerState<TicEquipmentPage> {
                     leading: Icon(
                       '${op['id']}'.endsWith('_corregir')
                           ? Icons.delete_outline
+                          : op['id'] == 'entregar_accesorio'
+                          ? Icons.inventory_2_outlined
+                          : op['id'] == 'rescatar_pieza'
+                          ? Icons.recycling_outlined
+                          : op['id'] == 'componentes'
+                          ? Icons.memory_outlined
+                          : op['id'] == 'entrega'
+                          ? Icons.assignment_turned_in_outlined
+                          : op['id'] == 'devolucion'
+                          ? Icons.assignment_return_outlined
+                          : op['id'] == 'informe_nuevo'
+                          ? Icons.build_outlined
+                          : op['id'] == 'equipo_editar'
+                          ? Icons.edit_outlined
                           : Icons.assignment_outlined,
                     ),
                     title: Text(
@@ -939,19 +955,43 @@ class _TicEquipmentPageState extends ConsumerState<TicEquipmentPage> {
               if ((data!['ram'] as List? ?? []).isNotEmpty ||
                   (data!['disks'] as List? ?? []).isNotEmpty)
                 ExpansionTile(
+                  initiallyExpanded: true,
                   title: const Text('RAM y almacenamiento'),
                   children: [
                     for (final key in ['ram', 'disks']) ...[
                       for (final item in data![key] as List)
                         ListTile(
+                          leading: Icon(
+                            key == 'ram'
+                                ? Icons.memory_outlined
+                                : Icons.storage_outlined,
+                          ),
                           title: Text(
                             '${key == 'ram' ? 'RAM' : 'Disco'} · ${(item as Map)['capacidad_gb']} GB',
                           ),
                           subtitle: Text(
-                            '${item['tipo'] ?? ''} ${item['velocidad'] ?? ''} ${item['interfaz'] ?? ''} ${item['serie'] ?? ''}',
+                            [
+                              '${item['tipo'] ?? ''}',
+                              '${item['velocidad'] ?? ''}',
+                              '${item['interfaz'] ?? ''}',
+                              if ('${item['serie'] ?? ''}'.trim().isNotEmpty)
+                                'S/N ${item['serie']}',
+                            ].where((s) => s.trim().isNotEmpty).join(' · '),
                           ),
                         ),
                     ],
+                    if (widget.operations.any((o) => o['id'] == 'componentes'))
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.tune, size: 18),
+                            label: const Text('Gestionar RAM / Discos'),
+                            onPressed: () => form('componentes', widget.id),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ExpansionTile(

@@ -541,6 +541,14 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
       if (name == 'procesador') return scope == 'completo';
       if (name == 'ram_cantidad') return scope != 'disco';
       if (name == 'disco_cantidad') return scope != 'ram';
+      if (name == 'recurso_rescate_id') {
+        return str('accion_retirados') == 'rescatar_stock';
+      }
+    }
+    if (widget.operation == 'rescatar_pieza') {
+      if (name == 'recurso_destino_id') {
+        return str('condicion_pieza') != 'malograda';
+      }
     }
     if (widget.operation == 'equipo_nuevo' ||
         widget.operation == 'equipo_editar') {

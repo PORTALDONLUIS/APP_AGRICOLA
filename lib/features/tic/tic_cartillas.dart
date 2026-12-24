@@ -354,7 +354,7 @@ class TicCartillaPage extends ConsumerWidget {
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: const Text(
-                  'Baterías de radio, tóners, tintas, líneas y correos',
+                  'RAM, discos, pantallas, baterías, cargadores, accesorios, tóners, líneas y correos',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => openResourceList(
@@ -474,6 +474,8 @@ class TicCartillaPage extends ConsumerWidget {
         'informe_nuevo',
         'informe_cerrar',
         'componentes',
+        'entregar_accesorio',
+        'rescatar_pieza',
         'entrega',
         'devolucion',
       ],
