@@ -161,6 +161,7 @@ void _applyFertilidadCalculatedMetrics(
   row['vPercent'] = _round2(metrics.percentParametro('V'));
   row['viPercent'] = _round2(metrics.percentParametro('VI'));
   row['nPercent'] = _round2(metrics.percentParametro('N'));
+  row['fnPercent'] = _round2(metrics.percentParametro('FN'));
   row['sPercent'] = _round2(metrics.percentParametro('S'));
   row['madurasPercent'] = _round2(metrics.percentYemasMaduras);
   row['inmadurasPercent'] = _round2(metrics.percentYemasInmaduras);

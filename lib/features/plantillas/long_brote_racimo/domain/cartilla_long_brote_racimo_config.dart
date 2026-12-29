@@ -104,7 +104,7 @@ class CartillaLongBroteRacimoConfig implements CartillaFormConfig {
           key: kCorresponde,
           label: 'Corresponde',
           type: CartillaFieldType.dropdown,
-          staticOptions: ['REPORDA', 'PODA', 'NINGUNO'],
+          staticOptions: ['REPODA', 'PODA', 'NINGUNO'],
           rules: CartillaFieldRules(required: true, copyOnPlus1: true),
         ),
       ],
