@@ -1344,7 +1344,9 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
             (byType[str('tipo')] as List? ?? []).map((e) => '$e'),
           );
         }
-      } else if (name == 'motivo' && widget.operation == 'devolucion') {
+      } else if ((name == 'motivo' && widget.operation == 'devolucion') ||
+          (name == 'observaciones_devolucion' &&
+              widget.operation == 'acta_editar')) {
         chipSep = ' · ';
         quickChips.addAll(
           (schema?['returnChecks'] as List? ?? []).map((e) => '$e'),

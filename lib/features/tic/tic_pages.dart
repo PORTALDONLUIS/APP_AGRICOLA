@@ -895,8 +895,45 @@ class _TicEquipmentPageState extends ConsumerState<TicEquipmentPage> {
                       icon: const Icon(Icons.draw),
                       label: const Text('Acta de entrega'),
                     ),
+                  if ('${data!['lastReturnId'] ?? ''}'.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () => share('acta/${data!['lastReturnId']}'),
+                      icon: const Icon(Icons.assignment_return_outlined),
+                      label: const Text('PDF última devolución'),
+                    ),
+                  if ('${data!['lastReturnId'] ?? ''}'.isNotEmpty &&
+                      data!['canEditReturn'] == true)
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          form('acta_editar', '${data!['lastReturnId']}'),
+                      icon: const Icon(Icons.edit_note_outlined),
+                      label: const Text('Editar devolución'),
+                    ),
                 ],
               ),
+              if ('${data!['lastReturnId'] ?? ''}'.isNotEmpty &&
+                  '${data!['lastReturnNote'] ?? ''}'.trim().isNotEmpty)
+                Card(
+                  color: const Color(0xfff1f8f6),
+                  margin: const EdgeInsets.only(top: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Última devolución${'${data!['lastReturnBy'] ?? ''}'.trim().isNotEmpty ? ' · ${data!['lastReturnBy']}' : ''}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xff0f4c43),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text('${data!['lastReturnNote']}'),
+                      ],
+                    ),
+                  ),
+                ),
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 16),
                 child: Text(
