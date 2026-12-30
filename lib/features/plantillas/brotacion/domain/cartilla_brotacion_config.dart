@@ -48,6 +48,7 @@ class CartillaBrotacionConfig implements CartillaFormConfig {
   // ========= Opciones estáticas =========
   static const List<String> _correspondeOptions = [
     'PODA',
+    'REPODA',
   ];
 
   // Interface obliga esto (en Brotación no aplica, devolvemos vacío)

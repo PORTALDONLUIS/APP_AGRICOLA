@@ -55,6 +55,13 @@ final cartillaFertilidadReportConfig = CartillaReportConfig(
       format: 'percent2',
     ),
     ReportColumnConfig.metric(
+      key: 'fnPercent',
+      label: 'FN %',
+      path: 'body.yema1_parametros',
+      aggregation: ReportAggregationType.countRows,
+      format: 'percent2',
+    ),
+    ReportColumnConfig.metric(
       key: 'sPercent',
       label: 'S %',
       path: 'body.yema1_parametros',

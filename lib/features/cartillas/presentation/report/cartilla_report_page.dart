@@ -1337,6 +1337,7 @@ class _CartillaReportPageState extends ConsumerState<CartillaReportPage> {
       writePositivePercentage('V', 'vPercent');
       writePositivePercentage('VI', 'viPercent');
       writePositivePercentage('N', 'nPercent');
+      writePositivePercentage('FN', 'fnPercent');
       writePositivePercentage('S', 'sPercent');
       writePositivePercentage('Y. MADURA', 'madurasPercent', bold: true);
       writePositivePercentage('Y. INMADURA', 'inmadurasPercent', bold: true);
