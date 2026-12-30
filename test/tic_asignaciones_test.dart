@@ -424,6 +424,247 @@ void main() {
       expect(find.textContaining('Técnico'), findsNothing);
     },
   );
+  testWidgets(
+    'entrega agrupa Personas del documento con Jefatura y muestra firmantes encima de cada firma',
+    (tester) async {
+      final repo = _AlineacionFormsRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [ticRepositoryProvider.overrideWithValue(repo)],
+          child: const MaterialApp(
+            home: TicFormPage(operation: 'entrega', target: '68'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Personas del documento'), findsOneWidget);
+      expect(find.text('Datos del movimiento'), findsOneWidget);
+      expect(find.text('Firmas del documento'), findsOneWidget);
+      expect(find.text('Buscar: Trabajador que recibe *'), findsOneWidget);
+      expect(find.text('Quien registra · trabajador TIC *'), findsOneWidget);
+      expect(find.text('Jefatura del área TIC *'), findsOneWidget);
+      expect(find.textContaining('Jefatura seleccionada: CARLOS JEFE'), findsOneWidget);
+      expect(find.textContaining('Quien registra: DAVID TIC'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+  testWidgets(
+    'devolucion oculta campos de acta cuando confirmar_devolucion se desmarca y recurso_movimiento usa primera accion valida',
+    (tester) async {
+      final repo = _AlineacionFormsRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [ticRepositoryProvider.overrideWithValue(repo)],
+          child: const MaterialApp(
+            home: TicFormPage(operation: 'devolucion', target: '24'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Jefatura del área TIC'), findsOneWidget);
+      expect(find.text('Personas del documento'), findsOneWidget);
+      final chk = find.byType(CheckboxListTile).first;
+      await tester.ensureVisible(chk);
+      await tester.tap(chk);
+      await tester.pumpAndSettle();
+      expect(find.text('Jefatura del área TIC'), findsNothing);
+      expect(find.text('Firmas del documento'), findsNothing);
+
+      final repoRec = _AlineacionFormsRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [ticRepositoryProvider.overrideWithValue(repoRec)],
+          child: const MaterialApp(
+            home: TicFormPage(
+              key: ValueKey('recurso_movimiento'),
+              operation: 'recurso_movimiento',
+              target: '55',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Equipo donde se configura esta cuenta de correo'), findsOneWidget);
+      expect(find.text('Nuevo estado del servicio'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+}
+
+class _AlineacionFormsRepository extends FakeTicRepository {
+  @override
+  Future<Map<String, dynamic>> schema(
+    String op,
+    String target, {
+    String? type,
+  }) async {
+    if (op == 'entrega') {
+      return {
+        'title': 'Entregar equipo',
+        'revision': 'v1',
+        'fields': [
+          {
+            'name': 'fecha_documento',
+            'label': 'Fecha y hora efectiva del documento',
+            'type': 'fecha_hora',
+            'value': '2026-12-30T13:45',
+            'required': true,
+          },
+          {
+            'name': 'persona_id',
+            'label': 'Trabajador que recibe',
+            'type': 'persona',
+            'value': '',
+            'required': true,
+          },
+          {
+            'name': 'registrar_persona_id',
+            'label': 'Quien registra · trabajador TIC',
+            'type': 'lista',
+            'value': '10',
+            'required': true,
+            'choices': [
+              {'value': '10', 'label': 'DAVID TIC · TIC'},
+              {'value': '20', 'label': 'CARLOS JEFE · TIC'},
+            ],
+          },
+          {
+            'name': 'jefatura_persona_id',
+            'label': 'Jefatura del área TIC',
+            'type': 'lista',
+            'value': '20',
+            'required': true,
+            'choices': [
+              {'value': '10', 'label': 'DAVID TIC · TIC'},
+              {'value': '20', 'label': 'CARLOS JEFE · TIC'},
+            ],
+          },
+          {
+            'name': 'accesorios',
+            'label': 'Accesorios',
+            'type': 'multilinea',
+            'value': 'Cargador original',
+            'required': false,
+          },
+          {
+            'name': 'firma',
+            'label': 'Firma del trabajador que recibe',
+            'type': 'firma',
+            'value': '',
+            'required': true,
+          },
+          {
+            'name': 'firma_registra',
+            'label': 'Firma de quien registra',
+            'type': 'firma',
+            'value': '',
+            'required': true,
+          },
+          {
+            'name': 'firma_jefatura',
+            'label': 'Firma de jefatura',
+            'type': 'firma',
+            'value': '',
+            'required': true,
+          },
+          {
+            'name': 'aceptacion',
+            'label': 'Confirmo la recepción',
+            'type': 'booleano',
+            'value': false,
+            'required': true,
+          },
+        ],
+      };
+    }
+    if (op == 'devolucion') {
+      return {
+        'title': 'Devolución / estado',
+        'revision': 'v1',
+        'fields': [
+          {
+            'name': 'fecha_devolucion_documento',
+            'label': 'Fecha y hora efectiva de devolución',
+            'type': 'fecha_hora',
+            'value': '2026-12-30T13:45',
+            'required': false,
+          },
+          {
+            'name': 'jefatura_persona_id',
+            'label': 'Jefatura del área TIC',
+            'type': 'lista',
+            'value': '20',
+            'required': false,
+            'choices': [
+              {'value': '20', 'label': 'CARLOS JEFE · TIC'},
+            ],
+          },
+          {
+            'name': 'motivo',
+            'label': 'Observación / motivo de devolución',
+            'type': 'multilinea',
+            'value': '',
+            'required': true,
+          },
+          {
+            'name': 'firma_jefatura',
+            'label': 'Firma de jefatura',
+            'type': 'firma',
+            'value': '',
+            'required': false,
+          },
+          {
+            'name': 'confirmar_devolucion',
+            'label': 'Confirmo recepción física',
+            'type': 'booleano',
+            'value': true,
+            'required': false,
+          },
+        ],
+      };
+    }
+    return {
+      'title': 'Movimiento de correo',
+      'revision': 'v1',
+      'fields': [
+        {
+          'name': 'accion',
+          'label': 'Tipo de movimiento',
+          'type': 'lista',
+          'value': '',
+          'required': true,
+          'choices': [
+            {'value': 'vincular_equipo', 'label': 'Vincular a equipo'},
+            {'value': 'cambiar_estado', 'label': 'Cambiar estado'},
+          ],
+        },
+        {
+          'name': 'equipo_id',
+          'label': 'Equipo donde se configura esta cuenta de correo',
+          'type': 'lista',
+          'value': '',
+          'required': false,
+          'choices': [
+            {'value': '1', 'label': 'CELULAR001-1'},
+          ],
+        },
+        {
+          'name': 'nuevo_estado',
+          'label': 'Nuevo estado del servicio',
+          'type': 'lista',
+          'value': 'activo',
+          'required': false,
+          'choices': [
+            {'value': 'activo', 'label': 'Activo'},
+          ],
+        },
+      ],
+    };
+  }
 }
 
 class _InformeFakeRepository extends FakeTicRepository {

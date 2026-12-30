@@ -135,7 +135,7 @@ class _TicChoiceFieldState extends State<TicChoiceField> {
                   ).contains(word),
                 ),
               )
-              .take(80)
+              .take(500)
               .map((o) => TicChoiceOption('${o['value']}', '${o['label']}'))
               .toList();
           final typed = editing.text.trim();

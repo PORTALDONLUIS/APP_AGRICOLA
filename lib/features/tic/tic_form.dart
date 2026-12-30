@@ -142,9 +142,21 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
         }
         values.addAll(widget.initialValues);
         if (widget.operation == 'entrega') values['origen_persona'] = 'TIC';
-        if (widget.operation == 'recurso_movimiento' &&
-            str('accion').isEmpty) {
-          values['accion'] = 'asignar';
+      }
+      if (widget.operation == 'recurso_movimiento' && schema != null) {
+        final accField = (schema!['fields'] as List)
+            .map((raw) => Map<String, dynamic>.from(raw as Map))
+            .firstWhere(
+              (f) => f['name'] == 'accion',
+              orElse: () => <String, dynamic>{},
+            );
+        final accChoices = (accField['choices'] as List? ?? []);
+        final validAccs = accChoices
+            .map((c) => '${(c as Map)['value'] ?? ''}'.trim())
+            .where((v) => v.isNotEmpty)
+            .toList();
+        if (validAccs.isNotEmpty && !validAccs.contains(str('accion'))) {
+          values['accion'] = validAccs.first;
         }
       }
     } catch (e) {
@@ -587,6 +599,24 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
                 values['kit_incluir_cargador'] == 'on');
       }
     }
+    if (widget.operation == 'devolucion') {
+      final isDevolucion =
+          values['confirmar_devolucion'] == true ||
+          values['confirmar_devolucion'] == 'on';
+      if (!isDevolucion &&
+          [
+            'fecha_devolucion_documento',
+            'trabajador_persona_id',
+            'registrar_persona_id',
+            'jefatura_persona_id',
+            'firma_devolucion_trabajador',
+            'firma_registra',
+            'firma_jefatura',
+            'incluir_vinculados',
+          ].contains(name)) {
+        return false;
+      }
+    }
     if (widget.operation == 'recurso_movimiento') {
       final accion = str('accion');
       if (name == 'cantidad') {
@@ -598,6 +628,15 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
       }
       if (name == 'equipo_ref') {
         return ['consumo', 'recambio'].contains(accion);
+      }
+      if (name == 'equipo_id') {
+        return ['asignar', 'vincular_equipo'].contains(accion);
+      }
+      if (name == 'equipo_quitar_id') {
+        return accion == 'desvincular_equipo';
+      }
+      if (name == 'nuevo_estado') {
+        return accion == 'cambiar_estado';
       }
     }
     return true;
@@ -799,7 +838,9 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
             icon: const Icon(Icons.person_search),
             label: Text(
               str('persona_nombre').isEmpty
-                  ? 'Buscar trabajador *'
+                  ? (label.isNotEmpty && !label.toLowerCase().startsWith('persona id')
+                        ? 'Buscar: $label'
+                        : 'Buscar trabajador *')
                   : str('persona_nombre'),
             ),
             onPressed: busy
@@ -835,10 +876,71 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
         ],
       );
     } else if (type == 'firma') {
+      String signerHint() {
+        String labelForChoice(String fieldName) {
+          final selVal = str(fieldName);
+          if (selVal.isEmpty) return '';
+          for (final raw in (schema?['fields'] as List? ?? const [])) {
+            final fm = raw as Map;
+            if (fm['name'] != fieldName) continue;
+            for (final opt in (fm['choices'] as List? ?? const [])) {
+              final om = opt as Map;
+              if ('${om['value']}' == selVal) {
+                return '${om['label']}'.split(' · ').first.trim();
+              }
+            }
+          }
+          return '';
+        }
+
+        if (name == 'firma') {
+          final n = str('persona_nombre').trim();
+          return n.isNotEmpty
+              ? 'Trabajador seleccionado: $n'
+              : 'Selecciona arriba al trabajador que recibe.';
+        }
+        if (name == 'firma_trabajador' ||
+            name == 'firma_devolucion_trabajador') {
+          final n = labelForChoice('trabajador_persona_id');
+          return n.isNotEmpty
+              ? 'Trabajador seleccionado: $n'
+              : 'Selecciona arriba al trabajador involucrado.';
+        }
+        if (name == 'firma_registra') {
+          final n = labelForChoice('registrar_persona_id');
+          return n.isNotEmpty
+              ? 'Quien registra: $n'
+              : 'Selecciona arriba a «Quien registra · trabajador TIC».';
+        }
+        if (name == 'firma_jefatura') {
+          final n = labelForChoice('jefatura_persona_id');
+          return n.isNotEmpty
+              ? 'Jefatura seleccionada: $n'
+              : 'Selecciona arriba a «Jefatura del área TIC».';
+        }
+        return '';
+      }
+
+      final hintSigner = signerHint();
+      final missingSigner = hintSigner.startsWith('Selecciona arriba');
       field = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label),
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (hintSigner.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 3, bottom: 6),
+              child: Text(
+                hintSigner,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: missingSigner
+                      ? const Color(0xffb45309)
+                      : const Color(0xff166534),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
           if (str(name).startsWith('data:image'))
             Image.memory(base64Decode(str(name).split(',').last), height: 100),
           OutlinedButton.icon(
@@ -1809,6 +1911,121 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
     );
   }
 
+  Widget _sectionBanner(String title, IconData icon) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 12),
+    child: Row(
+      children: [
+        Icon(icon, size: 18, color: const Color(0xff125b61)),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: Color(0xff104954),
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Expanded(child: Divider(color: Color(0xffcbd5e1), height: 1)),
+      ],
+    ),
+  );
+
+  List<Widget> _buildOrderedFieldsWithSections() {
+    final fields = (schema!['fields'] as List)
+        .map((raw) => Map<String, dynamic>.from(raw as Map))
+        .toList();
+    const personKeys = {
+      'persona_id',
+      'trabajador_persona_id',
+      'registrar_persona_id',
+      'jefatura_persona_id',
+    };
+    const dateKeys = {'fecha_documento', 'fecha_devolucion_documento'};
+    const confirmKeys = {'aceptacion', 'confirmar', 'confirmar_devolucion'};
+    bool isShown(Map<String, dynamic> f) {
+      final name = '${f['name']}';
+      final type = '${f['type']}';
+      final allowed = '${f['types'] ?? ''}'.split(',');
+      if ((allowed.first.isNotEmpty && !allowed.contains(str('tipo'))) ||
+          !visible(name) ||
+          type == 'oculto') {
+        return false;
+      }
+      if (resourceLoading && name.startsWith('caracteristica_')) return false;
+      return true;
+    }
+
+    final hasSigners = fields.any(
+      (f) =>
+          (f['name'] == 'registrar_persona_id' ||
+              f['name'] == 'jefatura_persona_id') &&
+          isShown(f),
+    );
+    final showComponents =
+        widget.operation == 'componentes' ||
+        (widget.operation == 'equipo_nuevo' &&
+            ['pc', 'laptop', 'servidor'].contains(str('tipo')));
+    final showRam =
+        showComponents &&
+        (widget.operation != 'componentes' || str('alcance') != 'disco');
+    final showDisk =
+        showComponents &&
+        (widget.operation != 'componentes' || str('alcance') != 'ram');
+
+    final widgets = <Widget>[];
+    var shownPersonasHeader = false;
+    var shownDatosHeader = false;
+    var shownFirmasHeader = false;
+    var ramPlaced = false;
+    var diskPlaced = false;
+
+    for (final f in fields) {
+      final name = '${f['name']}';
+      final type = '${f['type']}';
+      final vis = isShown(f);
+      if (vis && hasSigners) {
+        if (personKeys.contains(name) && !shownPersonasHeader) {
+          shownPersonasHeader = true;
+          widgets.add(
+            _sectionBanner('Personas del documento', Icons.groups_outlined),
+          );
+        } else if (type == 'firma' && !shownFirmasHeader) {
+          shownFirmasHeader = true;
+          widgets.add(
+            _sectionBanner('Firmas del documento', Icons.draw_outlined),
+          );
+        } else if (!dateKeys.contains(name) &&
+            !personKeys.contains(name) &&
+            type != 'firma' &&
+            !confirmKeys.contains(name) &&
+            shownPersonasHeader &&
+            !shownDatosHeader &&
+            !shownFirmasHeader) {
+          shownDatosHeader = true;
+          widgets.add(
+            _sectionBanner(
+              'Datos del movimiento',
+              Icons.description_outlined,
+            ),
+          );
+        }
+      }
+      widgets.add(input(f));
+      if (vis && name == 'ram_cantidad' && showRam && !ramPlaced) {
+        ramPlaced = true;
+        widgets.add(components('ram'));
+      }
+      if (vis && name == 'disco_cantidad' && showDisk && !diskPlaced) {
+        diskPlaced = true;
+        widgets.add(components('disco'));
+      }
+    }
+    if (showRam && !ramPlaced) widgets.add(components('ram'));
+    if (showDisk && !diskPlaced) widgets.add(components('disco'));
+    return widgets;
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -1841,9 +2058,11 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
             ? Center(child: Text(message))
             : AbsorbPointer(
                 absorbing: busy,
-                child: ListView(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(18),
-                  children: [
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                     _buildReferenceHeader(context),
                     if (message.isNotEmpty)
                       Padding(
@@ -1888,23 +2107,7 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
                         },
                       ),
                     const SizedBox(height: 12),
-                    ...(schema!['fields'] as List).map(
-                      (f) => input(Map<String, dynamic>.from(f as Map)),
-                    ),
-                    if (widget.operation == 'componentes' ||
-                        (widget.operation == 'equipo_nuevo' &&
-                            [
-                              'pc',
-                              'laptop',
-                              'servidor',
-                            ].contains(str('tipo')))) ...[
-                      if (widget.operation != 'componentes' ||
-                          str('alcance') != 'disco')
-                        components('ram'),
-                      if (widget.operation != 'componentes' ||
-                          str('alcance') != 'ram')
-                        components('disco'),
-                    ],
+                    ..._buildOrderedFieldsWithSections(),
                     if (widget.operation.endsWith('_corregir'))
                       Card(
                         color: const Color(0xfffff2df),
@@ -1956,6 +2159,7 @@ class _TicFormPageState extends ConsumerState<TicFormPage>
                     ),
                     const SizedBox(height: 28),
                   ],
+                  ),
                 ),
               ),
       ),
